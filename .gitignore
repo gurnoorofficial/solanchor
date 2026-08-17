@@ -1,0 +1,7 @@
+node_modules/
+
+# Solana keypairs — never commit private keys
+id.json
+*-keypair.json
+keypair*.json
+.env

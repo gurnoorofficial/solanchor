@@ -1,0 +1,18 @@
+{
+  "name": "solana-hash-anchor",
+  "version": "1.0.0",
+  "description": "Anchor SHA-256/Keccak-256 hashes on Solana via the SPL Memo program for timestamp proofs.",
+  "main": "hash/anchor-solana.js",
+  "scripts": {
+    "anchor": "node hash/anchor-solana.js",
+    "solana": "node hash/interactive.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@ledgerhq/hw-app-solana": "^7.10.7",
+    "@ledgerhq/hw-transport-node-hid": "^6.33.5",
+    "@solana/web3.js": "^1.98.4"
+  }
+}
