@@ -21,6 +21,8 @@ const {
 } = require('@solana/web3.js');
 
 const DEFAULT_LEDGER_PATH = "44'/501'/0'/0'";
+const DEFAULT_TREZOR_PATH = "m/44'/501'/0'/0'";
+const TREZOR_CREDENTIALS_PATH = path.join(os.homedir(), '.config', 'solana-hash-anchor', 'trezor-credentials.json');
 
 const MEMO_PROGRAM_ID = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
 
@@ -49,6 +51,9 @@ Options:
   --ledger           Sign with a connected Ledger hardware wallet instead of a
                       keypair file (Solana app must be open on the device)
   --ledger-path <p>  BIP-44 derivation path for --ledger (default: ${DEFAULT_LEDGER_PATH})
+  --trezor           Sign with a connected Trezor hardware wallet instead of a
+                      keypair file (first use requires on-device pairing)
+  --trezor-path <p>  BIP-44 derivation path for --trezor (default: ${DEFAULT_TREZOR_PATH})
   --confirm          Required to actually submit to mainnet-beta (costs real SOL)
   --help             Show this help
 
@@ -57,12 +62,13 @@ Examples:
   node hash/anchor-solana.js --hash "1bfb9b1f..." --cluster mainnet-beta --confirm
   node hash/anchor-solana.js --file "hash/block#0.txt" --cluster devnet
   node hash/anchor-solana.js --hash "1bfb9b1f..." --cluster mainnet-beta --ledger --confirm
+  node hash/anchor-solana.js --hash "1bfb9b1f..." --cluster mainnet-beta --trezor --confirm
   node hash/anchor-solana.js verify <SIGNATURE> --cluster devnet
 `;
 
 function parseArgs(argv) {
   const args = { _: [] };
-  const boolFlags = new Set(['confirm', 'help', 'ledger']);
+  const boolFlags = new Set(['confirm', 'help', 'ledger', 'trezor']);
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i];
     if (token.startsWith('--')) {
@@ -124,6 +130,90 @@ async function signWithLedger(transaction, ledgerPath) {
     return transaction;
   } finally {
     await transport.close();
+  }
+}
+
+function loadTrezorCredentials() {
+  try {
+    return JSON.parse(fs.readFileSync(TREZOR_CREDENTIALS_PATH, 'utf-8'));
+  } catch {
+    return [];
+  }
+}
+
+function saveTrezorCredentials(credentials) {
+  fs.mkdirSync(path.dirname(TREZOR_CREDENTIALS_PATH), { recursive: true });
+  fs.writeFileSync(TREZOR_CREDENTIALS_PATH, JSON.stringify(credentials, null, 2));
+}
+
+async function signWithTrezor(transaction, trezorPath, externalRl) {
+  const TrezorConnect = require('@trezor/connect').default;
+  const rl = externalRl || require('readline').createInterface({ input: process.stdin, output: process.stdout });
+  const ask = (query) => new Promise((resolve) => rl.question(query, (answer) => resolve(answer.trim())));
+
+  let credentials = loadTrezorCredentials();
+
+  TrezorConnect.on('UI_EVENT', async (event) => {
+    if (event.type === 'ui-request_confirmation') {
+      TrezorConnect.uiResponse({ type: 'ui-receive_confirmation', payload: true, requestId: event.requestId });
+    }
+    if (event.type === 'ui-request_thp_pairing') {
+      console.log('Confirm pairing on your Trezor device, then enter the code it shows.');
+      const tag = await ask('Pairing code: ');
+      TrezorConnect.uiResponse({ type: 'ui-receive_thp_pairing_tag', payload: { tag }, requestId: event.requestId });
+    }
+    if (event.type === 'ui-button') {
+      console.log(`Confirm on your Trezor device (${event.payload.name})...`);
+    }
+  });
+
+  TrezorConnect.on('DEVICE_EVENT', (event) => {
+    if (event.type === 'device-thp_credentials_changed') {
+      const kept = credentials.filter(
+        (c) => c.trezor_static_public_key !== event.payload.credentials.trezor_static_public_key
+      );
+      credentials = [...kept, event.payload.credentials];
+      saveTrezorCredentials(credentials);
+    }
+  });
+
+  await TrezorConnect.init({
+    manifest: { appName: 'solana-hash-anchor', appUrl: 'https://github.com', email: 'anchor@localhost' },
+    transports: ['NodeUsbTransport'],
+    debug: false,
+    popup: false,
+    lazyLoad: false,
+    transportReconnect: false,
+    pendingTransportEvent: false,
+    thp: {
+      appName: 'solana-hash-anchor',
+      hostName: 'localhost',
+      knownCredentials: credentials,
+      pairingMethods: ['CodeEntry'],
+    },
+  });
+
+  try {
+    const addressResult = await TrezorConnect.solanaGetAddress({ path: trezorPath });
+    if (!addressResult.success) {
+      fail(`Trezor getAddress failed: ${addressResult.payload.error}`);
+    }
+    const publicKey = new PublicKey(addressResult.payload.address);
+    transaction.feePayer = publicKey;
+
+    console.log(`Trezor address (${trezorPath}): ${publicKey.toBase58()}`);
+    console.log('Confirm the transaction on your Trezor device screen...');
+
+    const serializedTx = transaction.serializeMessage().toString('hex');
+    const signResult = await TrezorConnect.solanaSignTransaction({ path: trezorPath, serializedTx });
+    if (!signResult.success) {
+      fail(`Trezor signTransaction failed: ${signResult.payload.error}`);
+    }
+    transaction.addSignature(publicKey, Buffer.from(signResult.payload.signature, 'hex'));
+    return transaction;
+  } finally {
+    if (!externalRl) rl.close();
+    TrezorConnect.dispose();
   }
 }
 
@@ -202,6 +292,13 @@ async function anchorCommand(args) {
     const { blockhash } = await connection.getLatestBlockhash('confirmed');
     transaction.recentBlockhash = blockhash;
     await signWithLedger(transaction, ledgerPath);
+    signature = await connection.sendRawTransaction(transaction.serialize());
+    await connection.confirmTransaction(signature, 'confirmed');
+  } else if (args.trezor) {
+    const trezorPath = args['trezor-path'] || DEFAULT_TREZOR_PATH;
+    const { blockhash } = await connection.getLatestBlockhash('confirmed');
+    transaction.recentBlockhash = blockhash;
+    await signWithTrezor(transaction, trezorPath, args.rl);
     signature = await connection.sendRawTransaction(transaction.serialize());
     await connection.confirmTransaction(signature, 'confirmed');
   } else {

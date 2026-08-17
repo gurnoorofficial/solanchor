@@ -57,6 +57,27 @@ async function anchorMainnetLedger() {
   await anchorCommand(args);
 }
 
+async function anchorMainnetTrezor() {
+  console.log('\n-- Anchor on mainnet via Trezor (REAL, costs real SOL) --');
+  const useFile = (await ask('Anchor a (h)ash directly or a (f)ile\'s hash? [h/f]: ')).toLowerCase();
+  const args = { cluster: 'mainnet-beta', trezor: true, confirm: false, rl, _: [] };
+  if (useFile === 'f') {
+    args.file = await askRequired('File path: ');
+  } else {
+    args.hash = await askRequired('Hash to anchor: ');
+  }
+
+  const sure = await ask('This submits a REAL transaction on mainnet-beta. Type YES to continue: ');
+  if (sure !== 'YES') {
+    console.log('Cancelled.');
+    return;
+  }
+  args.confirm = true;
+  console.log('Confirm on your Trezor device when prompted...');
+
+  await anchorCommand(args);
+}
+
 async function verify() {
   console.log('\n-- Verify an anchored transaction --');
   const signature = await askRequired('Transaction signature: ');
@@ -70,15 +91,17 @@ async function mainMenu() {
   console.log('\n=== Solana Memo Anchor ===');
   console.log('1) Anchor a hash on devnet (test, free)');
   console.log('2) Anchor a hash on mainnet (real, via Ledger)');
-  console.log('3) Verify an anchored transaction');
-  console.log('4) Exit');
-  const choice = await ask('Choose an option (1-4): ');
+  console.log('3) Anchor a hash on mainnet (real, via Trezor)');
+  console.log('4) Verify an anchored transaction');
+  console.log('5) Exit');
+  const choice = await ask('Choose an option (1-5): ');
 
   try {
     if (choice === '1') await anchorDevnet();
     else if (choice === '2') await anchorMainnetLedger();
-    else if (choice === '3') await verify();
-    else if (choice === '4') {
+    else if (choice === '3') await anchorMainnetTrezor();
+    else if (choice === '4') await verify();
+    else if (choice === '5') {
       rl.close();
       return;
     } else {

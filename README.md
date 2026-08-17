@@ -15,14 +15,18 @@ npm install
 Ledger hardware wallet signing (optional, only needed for `--ledger`) is
 included via `@ledgerhq/hw-app-solana` / `@ledgerhq/hw-transport-node-hid`.
 
+Trezor hardware wallet signing (optional, only needed for `--trezor`) is
+included via `@trezor/connect`.
+
 ## Easiest way: interactive menu
 
 ```bash
 npm run solana
 ```
 
-Shows a menu (anchor on devnet, anchor on mainnet via Ledger, verify a
-transaction) and asks for whatever input it needs — no flags to remember.
+Shows a menu (anchor on devnet, anchor on mainnet via Ledger or Trezor,
+verify a transaction) and asks for whatever input it needs — no flags to
+remember.
 
 ## Anchor a hash
 
@@ -38,6 +42,9 @@ node hash/anchor-solana.js --hash "1bfb9b1f..." --cluster mainnet-beta --confirm
 
 # Sign with a connected Ledger instead of a keypair file
 node hash/anchor-solana.js --hash "1bfb9b1f..." --cluster mainnet-beta --ledger --confirm
+
+# Sign with a connected Trezor instead of a keypair file
+node hash/anchor-solana.js --hash "1bfb9b1f..." --cluster mainnet-beta --trezor --confirm
 ```
 
 `--file` behavior: if the file's trimmed content already looks like a hex
@@ -67,13 +74,24 @@ data, so you can visually confirm it matches your original hash.
 | `--keypair <path>` | Path to a Solana CLI keypair JSON file (default: `$SOLANA_KEYPAIR_PATH` or `~/.config/solana/id.json`) |
 | `--ledger` | Sign with a connected Ledger hardware wallet instead of a keypair file (Solana app must be open on the device) |
 | `--ledger-path <p>` | BIP-44 derivation path for `--ledger` (default: `44'/501'/0'/0'`) |
+| `--trezor` | Sign with a connected Trezor hardware wallet instead of a keypair file |
+| `--trezor-path <p>` | BIP-44 derivation path for `--trezor` (default: `m/44'/501'/0'/0'`) |
 | `--confirm` | Required to submit to `mainnet-beta` |
 | `--help` | Show usage |
+
+### Trezor pairing (Trezor Safe series)
+
+Newer Trezor devices (e.g. Safe 7) use a paired-channel protocol (THP). The
+first time you connect, the device shows a pairing request to confirm and a
+short numeric code to type back into the terminal. Once paired, credentials
+are cached at `~/.config/solana-hash-anchor/trezor-credentials.json` so you
+won't need to re-enter a code on most future runs — only device-side
+confirmations remain.
 
 ## Security
 
 - Never commit a keypair file or seed phrase. `.gitignore` already covers
   `id.json` and common `*keypair*.json` filenames.
-- Prefer `--ledger` for mainnet — the transaction must be physically
-  approved on the device screen before it's signed.
+- Prefer `--ledger` / `--trezor` for mainnet — the transaction must be
+  physically approved on the device screen before it's signed.
 - Devnet is the default cluster; mainnet always requires `--confirm`.
