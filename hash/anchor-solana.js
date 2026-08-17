@@ -133,17 +133,18 @@ async function signWithLedger(transaction, ledgerPath) {
   }
 }
 
-function loadTrezorCredentials() {
+function loadTrezorPairingState() {
   try {
-    return JSON.parse(fs.readFileSync(TREZOR_CREDENTIALS_PATH, 'utf-8'));
+    const state = JSON.parse(fs.readFileSync(TREZOR_CREDENTIALS_PATH, 'utf-8'));
+    return { staticKey: state.staticKey, credentials: state.credentials || [] };
   } catch {
-    return [];
+    return { staticKey: undefined, credentials: [] };
   }
 }
 
-function saveTrezorCredentials(credentials) {
+function saveTrezorPairingState(state) {
   fs.mkdirSync(path.dirname(TREZOR_CREDENTIALS_PATH), { recursive: true });
-  fs.writeFileSync(TREZOR_CREDENTIALS_PATH, JSON.stringify(credentials, null, 2));
+  fs.writeFileSync(TREZOR_CREDENTIALS_PATH, JSON.stringify(state, null, 2));
 }
 
 async function signWithTrezor(transaction, trezorPath, externalRl) {
@@ -151,7 +152,10 @@ async function signWithTrezor(transaction, trezorPath, externalRl) {
   const rl = externalRl || require('readline').createInterface({ input: process.stdin, output: process.stdout });
   const ask = (query) => new Promise((resolve) => rl.question(query, (answer) => resolve(answer.trim())));
 
-  let credentials = loadTrezorCredentials();
+  // A saved host staticKey lets the device recognize this host as the same
+  // one it paired with before, so the cached credential is actually honored
+  // instead of forcing a fresh CodeEntry pairing on every run.
+  let { staticKey, credentials } = loadTrezorPairingState();
 
   TrezorConnect.on('UI_EVENT', async (event) => {
     if (event.type === 'ui-request_confirmation') {
@@ -173,7 +177,8 @@ async function signWithTrezor(transaction, trezorPath, externalRl) {
         (c) => c.trezor_static_public_key !== event.payload.credentials.trezor_static_public_key
       );
       credentials = [...kept, event.payload.credentials];
-      saveTrezorCredentials(credentials);
+      staticKey = event.payload.staticKey || staticKey;
+      saveTrezorPairingState({ staticKey, credentials });
     }
   });
 
@@ -188,6 +193,7 @@ async function signWithTrezor(transaction, trezorPath, externalRl) {
     thp: {
       appName: 'solana-hash-anchor',
       hostName: 'localhost',
+      staticKey,
       knownCredentials: credentials,
       pairingMethods: ['CodeEntry'],
     },
