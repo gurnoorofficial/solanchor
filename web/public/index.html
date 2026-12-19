@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SolAnchor — Timestamp anything on Solana</title>
+  <meta name="description" content="Anchor any hash on the Solana blockchain with the SPL Memo program and get a public, immutable timestamp proof.">
+  <meta name="theme-color" content="#030208">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="guide-3d.css">
+</head>
+<body>
+  <canvas id="rain" aria-hidden="true"></canvas>
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="scroll-progress" aria-hidden="true"><i id="scrollBar"></i></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <div class="mainnet-bar" id="mainnetBar" hidden>
+    <span class="dot"></span> MAINNET — transactions are real, permanent and cost real SOL
+  </div>
+
+  <header class="nav">
+    <a class="brand" href="#/anchor" aria-label="SolAnchor home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 397.7 311.7" shape-rendering="geometricPrecision">
+          <defs><linearGradient id="solg" x1="360.88" y1="351.46" x2="141.21" y2="-69.29" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1 0 0 -1 0 314)"><stop offset="0" stop-color="#19fb9b"/><stop offset=".5" stop-color="#5f8cf7"/><stop offset="1" stop-color="#9945ff"/></linearGradient></defs>
+          <path fill="url(#solg)" d="M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1z"/>
+          <path fill="url(#solg)" d="M64.6 3.8C67.1 1.4 70.4 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1z"/>
+          <path fill="url(#solg)" d="M333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1z"/>
+        </svg>
+      </span>
+      <span><b>Sol</b>Anchor<small>timestamp proofs on Solana</small></span>
+    </a>
+
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <a href="#/anchor" data-view="anchor"><svg viewBox="0 0 24 24"><path d="M12 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M12 7.5V21M8 11h8M4.5 13.5A7.5 7.5 0 0 0 12 21a7.5 7.5 0 0 0 7.5-7.5M3 14l1.5-1.5L6 14M18 14l1.5-1.5L21 14"/></svg>Anchor</a>
+      <a href="#/verify" data-view="verify"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6zM9 12l2 2 4-4"/></svg>Verify</a>
+      <a href="#/history" data-view="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/></svg>History</a>
+      <a href="#/guide" data-view="guide"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zm0 14a2 2 0 0 1 2-2h13"/></svg>Guide</a>
+      <span class="tab-ink" id="tabInk"></span>
+    </nav>
+
+    <div class="nav-right">
+      <button class="kbd-hint" id="paletteBtn" aria-label="Open command palette">
+        <svg viewBox="0 0 24 24"><path d="m21 21-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"/></svg>
+        <kbd id="kbdKey">⌘K</kbd>
+      </button>
+      <div class="cluster" id="clusterSwitch" role="group" aria-label="Network">
+        <button data-cluster="devnet" class="on">Devnet</button>
+        <button data-cluster="mainnet-beta">Mainnet</button>
+      </div>
+      <button class="btn wallet-btn" id="walletBtn">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14.5h.01"/></svg>
+        <span id="walletLabel">Connect wallet</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow"><span class="pulse"></span> Live on <b id="heroNet">Devnet</b></p>
+      <h1>Prove it existed.<br><span class="grad">Timestamp anything on Solana.</span></h1>
+      <p class="lead">Write a SHA-256 hash, a file fingerprint or any short text into a Solana block using the SPL Memo program. Cheap, near-instant, and impossible to backdate.</p>
+
+      <div class="stats" id="stats">
+        <div class="stat"><span>Slot</span><b id="stSlot">—</b></div>
+        <div class="stat"><span>TPS</span><b id="stTps">—</b><svg id="stSpark" viewBox="0 0 100 24" preserveAspectRatio="none"><defs><linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c)" stop-opacity=".38"/><stop offset="1" stop-color="var(--c)" stop-opacity="0"/></linearGradient></defs><path class="area"/><path class="line"/></svg></div>
+        <div class="stat"><span>Block height</span><b id="stHeight">—</b></div>
+        <div class="stat"><span>RPC latency</span><b id="stPing">—</b></div>
+        <div class="stat"><span>Network fee</span><b>≈ 0.000005 SOL</b></div>
+      </div>
+    </section>
+
+    <!-- ============ ANCHOR ============ -->
+    <section class="view" id="view-anchor">
+      <div class="grid two">
+        <div class="card" id="inputCard">
+          <div class="card-head"><span class="num">1</span><div><h2>What are you anchoring?</h2><p>Only the hash goes on-chain — your data never leaves this browser.</p></div></div>
+
+          <div class="seg" id="modeSeg" role="tablist">
+            <button data-mode="hash" class="on">#  Hash</button>
+            <button data-mode="text">Aa  Text</button>
+            <button data-mode="file">⬆  File</button>
+          </div>
+
+          <div class="pane" data-pane="hash">
+            <label for="hashInput">SHA-256, Keccak-256 or any short string</label>
+            <input id="hashInput" class="mono" type="text" spellcheck="false" autocomplete="off" placeholder="1bfb9b1f8e07f23aaeecbd51427581fb00b83d2b0030d517f5c787efa03e8ff">
+          </div>
+          <div class="pane" data-pane="text" hidden>
+            <label for="textInput">Text to fingerprint (SHA-256 is computed locally)</label>
+            <textarea id="textInput" rows="5" placeholder="Paste a contract, a paragraph, a manifest…"></textarea>
+          </div>
+          <div class="pane" data-pane="file" hidden>
+            <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a file to hash">
+              <input type="file" id="fileInput" hidden>
+              <div class="drop-ring" id="dropRing"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div>
+              <b id="dropTitle">Drop a file here or click to browse</b>
+              <span id="dropSub">SHA-256 is computed in your browser. Files up to several GB work.</span>
+            </div>
+          </div>
+
+          <div class="payload" id="payload" hidden>
+            <div class="art" id="art"></div>
+            <div class="payload-body">
+              <span class="label">Memo payload</span>
+              <code id="payloadCode"></code>
+              <div class="payload-meta"><span id="payloadBytes"></span><span id="payloadKind"></span><button class="link" id="copyPayload">copy</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="signCard">
+          <div class="card-head"><span class="num">2</span><div><h2>Sign &amp; broadcast</h2><p>Sign with a USB Ledger / Trezor, a browser wallet, or a devnet burner.</p></div></div>
+
+          <dl class="rows">
+            <div><dt>Network</dt><dd id="rowNet">Devnet</dd></div>
+            <div><dt>Fee payer</dt><dd id="rowPayer" class="mono">not connected</dd></div>
+            <div><dt>Balance</dt><dd id="rowBal">—</dd></div>
+            <div><dt>Program</dt><dd class="mono small">MemoSq4g…DLGmfcHr</dd></div>
+            <div><dt>Est. cost</dt><dd>0.000005 SOL</dd></div>
+          </dl>
+
+          <div class="airdrop" id="airdropRow" hidden>
+            <button class="btn ghost" id="airdropBtn"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.3 6 10a6 6 0 0 1-12 0c0-3.7 6-10 6-10"/></svg> Airdrop 1 devnet SOL</button>
+            <a class="link" href="https://faucet.solana.com" target="_blank" rel="noopener">or use the web faucet ↗</a>
+          </div>
+
+          <button class="btn primary big" id="anchorBtn" disabled><span id="anchorBtnLabel">Enter a hash to begin</span></button>
+
+          <ol class="stepper" id="stepper" hidden>
+            <li data-step="build"><i></i><div><b>Build transaction</b><span>Memo instruction + fresh blockhash</span></div></li>
+            <li data-step="sign"><i></i><div><b>Sign in wallet</b><span>Approve on your device</span></div></li>
+            <li data-step="send"><i></i><div><b>Broadcast</b><span>Sent to the Solana cluster</span></div></li>
+            <li data-step="confirm"><i></i><div><b>Confirmed</b><span>Included in a block</span></div></li>
+            <li data-step="final"><i></i><div><b>Finalized</b><span>Irreversible, supermajority-rooted</span></div></li>
+          </ol>
+          <p class="error-line" id="anchorError" hidden></p>
+        </div>
+      </div>
+
+      <div class="receipt card" id="receipt" hidden></div>
+    </section>
+
+    <!-- ============ VERIFY ============ -->
+    <section class="view" id="view-verify" hidden>
+      <div class="grid two">
+        <div class="card">
+          <div class="card-head"><span class="num v">✓</span><div><h2>Verify an anchor</h2><p>Look up a transaction and read its timestamp straight from the chain.</p></div></div>
+          <label for="sigInput">Transaction signature</label>
+          <input id="sigInput" class="mono" type="text" spellcheck="false" autocomplete="off" placeholder="5x2Kd…">
+          <label for="expectInput">Expected hash <em>(optional — check a hash or file against it)</em></label>
+          <div class="inline">
+            <input id="expectInput" class="mono" type="text" spellcheck="false" autocomplete="off" placeholder="paste hash, or pick a file →">
+            <button class="btn ghost" id="expectFileBtn" type="button">Pick file</button>
+            <input type="file" id="expectFile" hidden>
+          </div>
+          <p class="hint" id="expectHint"></p>
+          <button class="btn primary big" id="verifyBtn"><span>Verify on-chain</span></button>
+        </div>
+        <div class="card side-note">
+          <h3>How verification works</h3>
+          <ol class="mini">
+            <li>We fetch the confirmed transaction from a Solana RPC node.</li>
+            <li>The <b>block time</b> is the validators' consensus timestamp — that's your proof.</li>
+            <li>The <b>memo</b> is compared with your hash; a single changed bit gives a mismatch.</li>
+          </ol>
+          <p class="hint">Tip: anyone can verify — share the link from your receipt.</p>
+        </div>
+      </div>
+      <div class="card" id="verifyResult" hidden></div>
+    </section>
+
+    <!-- ============ HISTORY ============ -->
+    <section class="view" id="view-history" hidden>
+      <div class="card">
+        <div class="card-head hist-head"><span class="num h"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/></svg></span><div><h2>Anchors</h2><p>Saved on the server and checked on-chain. Export them — they're your receipts.</p></div>
+          <div class="head-actions"><button class="btn ghost" id="exportHist">Export<span class="long"> JSON</span></button><button class="btn ghost danger" id="clearHist">Clear<span class="long"> local</span></button><button class="btn ghost" id="adminBtn">Admin</button></div></div>
+        <details class="hist-add" id="histAdd" hidden><summary>Add anchors by signature</summary>
+          <textarea id="histSigs" class="mono" rows="3" spellcheck="false" placeholder="Paste one or more transaction signatures — one per line"></textarea>
+          <div class="hist-add-row"><button class="btn" id="histAddBtn">Look up &amp; add</button><span class="hint" id="histAddHint">Each signature is checked on-chain, then saved to the shared history on the server.</span></div>
+        </details>
+        <div id="histList"></div>
+      </div>
+    </section>
+
+    <!-- ============ GUIDE ============ -->
+    <section class="view" id="view-guide" hidden>
+      <div class="gx" id="gx">
+        <div class="gx-stage">
+          <div class="gx-floor"></div>
+          <div class="gx-view"><div class="gx-world">
+            <div class="gx-doc">
+              <div class="gx-doc-bar"><i></i><i></i><i></i><span>contract-final.pdf</span></div>
+              <div class="gx-doc-img"><i class="sun"></i><i class="hill a"></i><i class="hill b"></i></div>
+              <div class="gx-doc-lines"><i></i><i></i><i></i><i style="width:62%"></i><i></i><i style="width:48%"></i></div>
+              <div class="gx-beam"></div>
+            </div>
+            <div class="gx-hex"></div>
+            <div class="gx-hexlabel">SHA-256 · 64 characters</div>
+            <div class="gx-chain"><div class="gx-cube old"><div class="f front"><small>BLOCK</small><b></b></div><div class="f back"></div><div class="f right"></div><div class="f left"></div><div class="f top"></div><div class="f bottom"></div></div><div class="gx-cube old"><div class="f front"><small>BLOCK</small><b></b></div><div class="f back"></div><div class="f right"></div><div class="f left"></div><div class="f top"></div><div class="f bottom"></div></div><div class="gx-cube old"><div class="f front"><small>BLOCK</small><b></b></div><div class="f back"></div><div class="f right"></div><div class="f left"></div><div class="f top"></div><div class="f bottom"></div></div><div class="gx-cube old"><div class="f front"><small>BLOCK</small><b></b></div><div class="f back"></div><div class="f right"></div><div class="f left"></div><div class="f top"></div><div class="f bottom"></div></div><div class="gx-cube slot"><div class="f front"><small>BLOCK</small><b></b></div><div class="f back"></div><div class="f right"></div><div class="f left"></div><div class="f top"></div><div class="f bottom"></div></div></div>
+            <div class="gx-links"><i></i><i></i><i></i><i></i></div>
+            <div class="gx-cube new"><div class="f front"><small>YOUR ANCHOR</small><b></b></div><div class="f back"></div><div class="f right"></div><div class="f left"></div><div class="f top"></div><div class="f bottom"></div></div>
+            <div class="gx-seal"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92"/><circle class="ticks" cx="100" cy="100" r="80"/></svg></div>
+            <div class="gx-stamp"><span>✔ Anchored</span><b class="gx-time"></b><small>slot <em class="gx-slot"></em></small></div>
+          </div></div>
+
+          <div class="gx-caps">
+            <div class="gx-cap on"><span class="gx-eyebrow">How it works</span><h2>Prove it existed.</h2><p>Scroll to watch a file become permanent proof on Solana.</p><i class="gx-hint">Scroll <b>↓</b></i></div>
+            <div class="gx-cap"><span class="gx-eyebrow">01 · Fingerprint</span><h2>Your file becomes 64 characters.</h2><p>SHA-256 runs right in your browser. Change one byte and the fingerprint changes completely. The file itself never leaves your device.</p></div>
+            <div class="gx-cap"><span class="gx-eyebrow">02 · Anchor</span><h2>Locked into a Solana block.</h2><p>One small transaction writes the fingerprint into the chain. You approve it in your wallet, no tokens move, and the fee is about 0.000005&nbsp;SOL.</p></div>
+            <div class="gx-cap"><span class="gx-eyebrow">03 · Prove</span><h2>Timestamped. Forever.</h2><p>The block time is public and permanent. Anyone can check it, and nobody can change it, not even you.</p></div>
+            <div class="gx-cap"><span class="gx-eyebrow">Your turn</span><h2>Make your first proof.</h2><p>Try it free on Devnet, or go permanent on Mainnet.</p><div class="gx-cta"><a class="btn primary" href="#/anchor">Anchor something</a><a class="btn" href="#/verify">Verify a proof</a></div></div>
+          </div>
+          <div class="gx-rail"><b></b><i>Fingerprint</i><i>Anchor</i><i>Prove</i></div>
+        </div>
+      </div>
+
+      <h2 class="gx-details">The details</h2>
+      <div class="grid two">
+        <div class="card">
+          <h3>What to keep</h3>
+          <ul class="mini">
+            <li><b>The original file, unchanged.</b> Changing even one character gives a completely different fingerprint.</li>
+            <li><b>The transaction signature.</b> It's on your receipt and in History. It points to your proof.</li>
+            <li><b>A backup.</b> Use <b>Export</b> in History to save your receipts as a JSON file.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>What people use it for</h3>
+          <ul class="mini">
+            <li><b>Creative work:</b> show that your design, code, music or writing existed first.</li>
+            <li><b>Agreements:</b> prove a contract or document hasn't been edited since that date.</li>
+            <li><b>Records:</b> research data, logs, screenshots and evidence.</li>
+            <li><b>Releases:</b> publish a build's hash so anyone can check their download.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid two">
+        <div class="card">
+          <h3>Connecting a wallet</h3>
+          <ul class="mini">
+            <li><b>Browser wallet:</b> Phantom, Solflare or Backpack.</li>
+            <li><b>Ledger or Trezor:</b> plug in over USB, no extension needed (Chrome, Edge or Brave). On a Ledger, open the Solana app. Each anchor needs a button press on the device.</li>
+            <li><b>Phone wallet:</b> choose WalletConnect and scan the QR code.</li>
+            <li><b>Just trying it out?</b> Use the free <b>Devnet burner wallet</b>. It lives in this browser and only works on Devnet.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Devnet or Mainnet?</h3>
+          <ul class="mini">
+            <li><b>Devnet</b> is a free test network. Use it to learn how everything works. Don't rely on it for real proof, because test networks can be reset.</li>
+            <li><b>Mainnet</b> is the real Solana network. It costs a tiny amount of real SOL and the record is permanent. Use it for anything you may need to prove later.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card faq">
+        <h3>Questions</h3>
+        <details><summary>Can anyone see my file?</summary><p>No. Only the fingerprint is public, and a fingerprint can't be turned back into the file. One exception: very short or predictable text (like "yes" or a date) can be guessed by trying options. For text like that, add a random word or number first.</p></details>
+        <details><summary>Does this prove I'm the author?</summary><p>It proves the content existed at that moment and shows which wallet anchored it. That is strong evidence, but on its own it isn't proof of ownership.</p></details>
+        <details><summary>Can an anchor be deleted or changed?</summary><p>No. Solana transactions are permanent. Removing an item from History only hides it from the list here. The on-chain record stays.</p></details>
+        <details><summary>I edited my file. Is my proof gone?</summary><p>Your old proof still covers the old version, as long as you have a copy of it. The edited file has a new fingerprint, so anchor it again if you want proof for that version too.</p></details>
+        <details><summary>Do I need to trust this website?</summary><p>No. The proof lives on Solana, not on this server. Anyone can check the transaction on Solana Explorer, and anyone can hash the file with any SHA-256 tool and compare the result.</p></details>
+      </div>
+
+      <details class="card dev">
+        <summary><h3>For developers: command line</h3></summary>
+        <p class="hint">Run these from the SolAnchor project folder.</p>
+        <div class="code"><code>node hash/anchor-solana.js --hash &lt;hex&gt; --cluster devnet</code><button class="link" data-copy="node hash/anchor-solana.js --hash <hex> --cluster devnet">copy</button></div>
+        <div class="code"><code>node hash/anchor-solana.js verify &lt;SIGNATURE&gt;</code><button class="link" data-copy="node hash/anchor-solana.js verify <SIGNATURE>">copy</button></div>
+        <div class="code"><code>npm run solana   # interactive menu</code><button class="link" data-copy="npm run solana">copy</button></div>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <span>SolAnchor · SPL Memo <span class="mono small">MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr</span></span>
+    <span>No keys are ever sent to or stored on this server.</span>
+  </footer>
+
+  <dialog id="walletModal">
+    <form method="dialog" class="modal">
+      <div class="modal-head"><h3>Connect a wallet</h3><button class="x" value="cancel" aria-label="Close">✕</button></div>
+      <div id="walletList"></div>
+      <p class="hint">Hardware keys never leave the device — it only signs the memo transaction.</p>
+    </form>
+  </dialog>
+
+  <dialog id="mainnetModal">
+    <form method="dialog" class="modal warn">
+      <div class="modal-head"><h3>⚠ Anchor on Mainnet?</h3></div>
+      <p>This submits a <b>real, permanent</b> transaction and costs a small amount of real SOL (~0.000005). It cannot be undone or deleted.</p>
+      <div class="payload-mini"><span class="label">Memo</span><code id="mainnetMemo"></code></div>
+      <label class="check"><input type="checkbox" id="mainnetAck"> I understand this is irreversible</label>
+      <div class="modal-actions"><button class="btn ghost" value="cancel">Cancel</button><button class="btn primary" value="ok" id="mainnetGo" disabled>Anchor on Mainnet</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="palette" aria-label="Command palette">
+    <div class="palette">
+      <div class="palette-input">
+        <svg viewBox="0 0 24 24"><path d="m21 21-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"/></svg>
+        <input id="paletteInput" type="text" placeholder="Search actions, or paste a transaction signature…" autocomplete="off" spellcheck="false">
+        <kbd>esc</kbd>
+      </div>
+      <div id="paletteList" class="palette-list"></div>
+      <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> run</span></div>
+    </div>
+  </dialog>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="/vendor/solana-web3.js"></script>
+  <script src="sha256.js"></script>
+  <script src="vendor/hw.js"></script>
+  <script src="ambient.js"></script>
+  <script src="app.js"></script>
+  <script src="guide-3d.js"></script>
+</body>
+</html>

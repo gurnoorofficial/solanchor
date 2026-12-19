@@ -28,6 +28,37 @@ Shows a menu (anchor on devnet, anchor on mainnet via Ledger or Trezor,
 verify a transaction) and asks for whatever input it needs — no flags to
 remember.
 
+## Web UI
+
+```bash
+npm run web            # serves on http://0.0.0.0:5001 (override with PORT=...)
+```
+
+Anchor and verify from the browser. Signing happens in a browser wallet
+(Phantom / Solflare / Backpack — Ledger and Trezor work through them) or a
+devnet-only burner key; the server holds no keys. It only serves the UI and
+proxies a whitelisted set of Solana RPC methods (`/rpc/devnet`,
+`/rpc/mainnet-beta`). Files are hashed locally in the browser.
+
+**USB Ledger / Trezor in the browser** need a secure context, so open the UI via
+`http://localhost:5001` (not `http://<server-ip>`). Run it on the machine the
+device is plugged into, or forward the port: `ssh -L 5001:localhost:5001 user@server`.
+On Linux, install the Ledger / Trezor udev rules so Chrome can open the device.
+"Import secret key" keeps the key in tab memory only (nothing saved or sent);
+over plain http it is limited to devnet.
+
+**All wallets / WalletConnect** (Reown AppKit modal: installed extensions, a
+searchable list of 160+ wallets with deep links, or a QR) needs a free project ID from
+https://cloud.reown.com. Put it in `web/config.local.json` (gitignored):
+
+```json
+{ "walletConnectProjectId": "<your project id>" }
+```
+
+or set `WALLETCONNECT_PROJECT_ID`. No restart is needed for the file. In the
+Reown dashboard, add the origins you serve from (e.g. `localhost:5001`) to the
+domain allowlist. The WalletConnect bundle is loaded only when you use it.
+
 ## Anchor a hash
 
 ```bash

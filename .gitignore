@@ -5,3 +5,15 @@ id.json
 *-keypair.json
 keypair*.json
 .env
+
+# built browser bundle (npm run build:web)
+web/public/vendor/
+web/*.log
+web/config.local.json
+
+# server-side anchor history
+web/data/
+
+# private server notes / local tooling
+NOTES.md
+.claude/

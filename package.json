@@ -5,7 +5,11 @@
   "main": "hash/anchor-solana.js",
   "scripts": {
     "anchor": "node hash/anchor-solana.js",
-    "solana": "node hash/interactive.js"
+    "solana": "node hash/interactive.js",
+    "web": "npm run build:web && node web/server.js",
+    "build:web": "npm run build:hw && npm run build:wc",
+    "build:hw": "esbuild web/hw-entry.js --bundle --minify --format=iife --global-name=HW --platform=browser --inject:web/buffer-shim.js --define:global=globalThis --define:process.env.NODE_ENV='\"production\"' --outfile=web/public/vendor/hw.js --log-level=warning",
+    "build:wc": "esbuild web/wc-entry.js --bundle --minify --format=esm --splitting --platform=browser --inject:web/buffer-shim.js --define:global=globalThis --define:process.env.NODE_ENV='\"production\"' --outdir=web/public/vendor/wc --log-level=warning"
   },
   "keywords": [],
   "author": "",
@@ -13,7 +17,18 @@
   "dependencies": {
     "@ledgerhq/hw-app-solana": "^7.10.7",
     "@ledgerhq/hw-transport-node-hid": "^6.33.5",
+    "@ledgerhq/hw-transport-webhid": "^6.36.0",
+    "@ledgerhq/hw-transport-webusb": "^6.35.0",
+    "@reown/appkit": "^1.8.24",
+    "@reown/appkit-adapter-solana": "^1.8.24",
     "@solana/web3.js": "^1.98.4",
-    "@trezor/connect": "^9.7.3"
+    "@trezor/connect": "^9.7.3",
+    "@trezor/connect-web": "^9.7.3",
+    "@walletconnect/universal-provider": "^2.25.0",
+    "buffer": "^6.0.3",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }
